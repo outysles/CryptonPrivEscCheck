@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Crypton.PrivEscCheck.Core/Crypton.PrivEscCheck.Core.csproj" />
+    <Project Path="src/CryptonPrivEscCheck/CryptonPrivEscCheck.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Crypton.PrivEscCheck.Tests/Crypton.PrivEscCheck.Tests.csproj" />
+  </Folder>
+</Solution>
