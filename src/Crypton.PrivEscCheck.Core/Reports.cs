@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -55,9 +55,6 @@ public static class Reports
         $"Toplam {d.Items.Count} bulgu — Yüksek: {d.Items.Count(i => i.Severity == Severity.High)}, Orta: {d.Items.Count(i => i.Severity == Severity.Medium)}, " +
         $"Düşük: {d.Items.Count(i => i.Severity == Severity.Low)}, Bilgi: {d.Items.Count(i => i.Severity == Severity.Info)}";
 
-    private const string Disclaimer = "Bu rapor salt okunur bir yapılandırma denetimidir; hiçbir zafiyet sömürülmemiş, sistemde değişiklik yapılmamıştır. " +
-                                      "Bulgular sezgiseldir ve doğrulanmalıdır; yönetici olmadan yapılan taramada bazı konumlar okunamaz.";
-
     private static string Coverage(ScanResult s) => s.Elevated ? "Evet (tam kapsam)" : "Hayır (kısıtlı kapsam)";
 
     public static string ToMarkdown(ReportData d)
@@ -68,7 +65,7 @@ public static class Reports
         sb.AppendLine($"- Makine: **{M(d.Scan.Machine)}**, kullanıcı: {M(d.Scan.User)}, yönetici: {Coverage(d.Scan)}");
         sb.AppendLine($"- Tarama: {d.Scan.TakenAt:yyyy-MM-dd HH:mm}, sürüm {M(d.Scan.ToolVersion)}");
         if (d.BaselineName != null) sb.AppendLine($"- Referans: {M(d.BaselineName)} — yalnızca yeni bulgular");
-        sb.AppendLine($"- {Summary(d)}").AppendLine().AppendLine($"> {Disclaimer}").AppendLine();
+        sb.AppendLine($"- {Summary(d)}").AppendLine();
         sb.AppendLine("| Seviye | Kategori | Kural | Hedef | Hesap | Kanıt | Düzeltme |");
         sb.AppendLine("|---|---|---|---|---|---|---|");
         foreach (var f in d.Items)
@@ -93,7 +90,7 @@ public static class Reports
         sb.AppendLine($"<li>Makine: <b>{H(d.Scan.Machine)}</b>, kullanıcı: {H(d.Scan.User)}, yönetici: {Coverage(d.Scan)}</li>");
         sb.AppendLine($"<li>Tarama: {d.Scan.TakenAt:yyyy-MM-dd HH:mm}, sürüm {H(d.Scan.ToolVersion)}</li>");
         if (d.BaselineName != null) sb.AppendLine($"<li>Referans: {H(d.BaselineName)} — yalnızca yeni bulgular</li>");
-        sb.AppendLine($"<li>{H(Summary(d))}</li></ul><p class=\"note\">{H(Disclaimer)}</p>");
+        sb.AppendLine($"<li>{H(Summary(d))}</li></ul>");
         sb.AppendLine("<table><tr><th>Seviye</th><th>Kategori</th><th>Kural</th><th>Hedef</th><th>Hesap</th><th>Kanıt</th><th>Gerekçe / Düzeltme</th></tr>");
         foreach (var f in d.Items)
             sb.AppendLine($"<tr><td class=\"{f.Severity}\">{H(f.Severity.Tr())}</td><td>{H(f.Category)}</td><td>{H(f.Title)}<br><span class=\"note\">{H(f.RuleId)} {H(f.Mitre)}</span></td>" +

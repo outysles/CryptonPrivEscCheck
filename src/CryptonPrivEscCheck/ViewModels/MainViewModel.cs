@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Data;
@@ -73,7 +73,7 @@ public sealed class MainViewModel : ObservableObject
 
     public bool HasBaseline => _baseline != null;
     public string BaselineText => _baseline == null
-        ? "Salt okunur denetim: hiçbir zafiyet sömürülmez, sistemde değişiklik yapılmaz. Referans yok — tüm bulgular gösteriliyor."
+        ? ""
         : $"Referans: {_baseline.Machine}, {_baseline.TakenAt:yyyy-MM-dd HH:mm}, {_baseline.Findings.Count} bulgu";
 
     public bool OnlyNew
@@ -122,6 +122,14 @@ public sealed class MainViewModel : ObservableObject
                    $"Orta {v.Count(r => r.Severity == Severity.Medium)}, Düşük {v.Count(r => r.Severity == Severity.Low)}, Bilgi {v.Count(r => r.Severity == Severity.Info)}";
         }
     }
+
+    public bool HasScan => _scan != null;
+    private int CountShown(Severity s) => _scan == null ? 0 : View.Cast<Finding>().Count(r => r.Severity == s);
+    public string ShownText => _scan == null ? "Henüz tarama yapılmadı." : $"Gösterilen {View.Cast<Finding>().Count()} / {_scan.Findings.Count} bulgu";
+    public int HighCount => CountShown(Severity.High);
+    public int MediumCount => CountShown(Severity.Medium);
+    public int LowCount => CountShown(Severity.Low);
+    public int InfoCount => CountShown(Severity.Info);
 
     public string WarningsText => _scan == null || _scan.Warnings.Count == 0 ? "" : $"{_scan.Warnings.Count} uyarı (kapsam sınırları)";
 
@@ -200,7 +208,11 @@ public sealed class MainViewModel : ObservableObject
         RaiseSummary();
     }
 
-    private void RaiseSummary() => Raise(nameof(Summary));
+    private void RaiseSummary()
+    {
+        foreach (var p in new[] { nameof(Summary), nameof(HasScan), nameof(ShownText), nameof(HighCount), nameof(MediumCount), nameof(LowCount), nameof(InfoCount) })
+            Raise(p);
+    }
 
     private bool Filter(object o)
     {
