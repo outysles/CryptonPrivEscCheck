@@ -15,49 +15,35 @@ public sealed class MainViewModel : ObservableObject
     public const string AllCategories = "Tüm kategoriler";
 
     private ScanResult? _scan;
-    private ScanResult? _baseline;
     private List<Finding> _rows = new();
     private Finding? _selected;
-    private bool _onlyNew;
     private bool _busy;
     private string _status = "Hazır.";
     private string _search = "";
     private string _category = AllCategories;
     private string _minSeverity = "Tümü";
-    private readonly Allowlist _allow;
 
     public MainViewModel()
     {
-        _allow = Storage.LoadAllowlist();
         Elevated = Scanner.IsElevated();
         View = CollectionViewSource.GetDefaultView(_rows);
 
         ScanCommand = new AsyncCommand(ScanAsync, () => !IsBusy);
-        TakeBaselineCommand = new RelayCommand(TakeBaseline, () => !IsBusy && _scan != null);
-        ClearBaselineCommand = new RelayCommand(ClearBaseline, () => _baseline != null && !IsBusy);
         ExportReportCommand = new RelayCommand(ExportReport, () => _scan != null);
         RestartAdminCommand = new RelayCommand(RestartAsAdmin);
-        EditAllowlistCommand = new RelayCommand(EditAllowlist);
         ShowWarningsCommand = new RelayCommand(ShowWarnings, () => _scan?.Warnings.Count > 0);
         OpenLocationCommand = new RelayCommand(OpenLocation, () => LocationPath != null);
         CopyTargetCommand = new RelayCommand(() => Copy(Selected?.Target), () => Selected != null);
         CopyEvidenceCommand = new RelayCommand(() => Copy(Selected == null ? null : $"{Selected.Title}\n{Selected.Target}\n{Selected.Evidence}\nDüzeltme: {Selected.Remediation}"), () => Selected != null);
-        AllowExactCommand = new RelayCommand(() => AddRule(Selected?.RuleId ?? "", Selected?.Target ?? ""), () => Selected != null);
-        AllowRuleCommand = new RelayCommand(() => AddRule(Selected?.RuleId ?? "", ""), () => Selected != null);
     }
 
     public ICommand ScanCommand { get; }
-    public ICommand TakeBaselineCommand { get; }
-    public ICommand ClearBaselineCommand { get; }
     public ICommand ExportReportCommand { get; }
     public ICommand RestartAdminCommand { get; }
-    public ICommand EditAllowlistCommand { get; }
     public ICommand ShowWarningsCommand { get; }
     public ICommand OpenLocationCommand { get; }
     public ICommand CopyTargetCommand { get; }
     public ICommand CopyEvidenceCommand { get; }
-    public ICommand AllowExactCommand { get; }
-    public ICommand AllowRuleCommand { get; }
 
     public ICollectionView View { get; private set; }
     public bool Elevated { get; }
@@ -70,17 +56,6 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public string Status { get => _status; private set => Set(ref _status, value); }
-
-    public bool HasBaseline => _baseline != null;
-    public string BaselineText => _baseline == null
-        ? ""
-        : $"Referans: {_baseline.Machine}, {_baseline.TakenAt:yyyy-MM-dd HH:mm}, {_baseline.Findings.Count} bulgu";
-
-    public bool OnlyNew
-    {
-        get => _onlyNew;
-        set { if (Set(ref _onlyNew, value)) Rebuild(); }
-    }
 
     public string SearchText
     {
@@ -107,10 +82,19 @@ public sealed class MainViewModel : ObservableObject
     public Finding? Selected
     {
         get => _selected;
-        set { if (Set(ref _selected, value)) Raise(nameof(HasSelection)); }
+        set { if (Set(ref _selected, value)) { Raise(nameof(HasSelection)); Raise(nameof(BinaryInfo)); } }
     }
 
     public bool HasSelection => _selected != null;
+
+    public string? BinaryInfo
+    {
+        get
+        {
+            var parts = new[] { _selected?.BinaryPath, _selected?.Signature }.Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
+            return parts.Count == 0 ? null : string.Join(" · ", parts);
+        }
+    }
 
     public string Summary
     {
@@ -135,11 +119,6 @@ public sealed class MainViewModel : ObservableObject
 
     public void Start()
     {
-        if (File.Exists(Storage.BaselinePath))
-        {
-            try { _baseline = Storage.LoadScan(Storage.BaselinePath); Raise(nameof(HasBaseline)); Raise(nameof(BaselineText)); }
-            catch (Exception ex) { Status = "Kayıtlı referans okunamadı: " + ex.Message; }
-        }
         ScanCommand.Execute(null);
     }
 
@@ -157,29 +136,6 @@ public sealed class MainViewModel : ObservableObject
         finally { IsBusy = false; }
     }
 
-    private void TakeBaseline()
-    {
-        if (_scan == null) return;
-        if (_baseline != null && !Dialogs.Confirm("Referans al", "Mevcut referansın yerine güncel tarama kaydedilecek. Devam edilsin mi?", "Referans al")) return;
-        Storage.SaveScan(_scan, Storage.BaselinePath);
-        _baseline = _scan;
-        Raise(nameof(HasBaseline));
-        Raise(nameof(BaselineText));
-        Status = "Referans kaydedildi: " + Storage.BaselinePath;
-        Rebuild();
-    }
-
-    private void ClearBaseline()
-    {
-        if (!Dialogs.Confirm("Referansı kaldır", "Referans bu uygulamanın veri klasöründen silinecek (sistemde başka hiçbir şey değişmez).", "Kaldır", danger: true)) return;
-        try { File.Delete(Storage.BaselinePath); } catch { }
-        _baseline = null;
-        OnlyNew = false;
-        Raise(nameof(HasBaseline));
-        Raise(nameof(BaselineText));
-        Rebuild();
-    }
-
     private void ExportReport()
     {
         if (_scan == null) return;
@@ -192,7 +148,6 @@ public sealed class MainViewModel : ObservableObject
         Reports.Write(new ReportData
         {
             Scan = _scan,
-            BaselineName = _baseline != null && _onlyNew ? "kayıtlı referans" : null,
             Items = View.Cast<Finding>().ToList(),
         }, dlg.FileName);
         Status = "Rapor yazıldı: " + dlg.FileName;
@@ -201,7 +156,7 @@ public sealed class MainViewModel : ObservableObject
     private void Rebuild()
     {
         if (_scan == null) return;
-        _rows = Scanner.BuildRows(_scan, _baseline, _onlyNew, _allow);
+        _rows = Scanner.BuildRows(_scan, null, false, null);
         View = CollectionViewSource.GetDefaultView(_rows);
         View.Filter = Filter;
         Raise(nameof(View));
@@ -248,25 +203,6 @@ public sealed class MainViewModel : ObservableObject
     {
         if (string.IsNullOrEmpty(s)) return;
         try { Clipboard.SetText(s); Status = "Panoya kopyalandı."; } catch { Status = "Pano kullanılamadı."; }
-    }
-
-    private void AddRule(string ruleId, string target)
-    {
-        if (ruleId.Length == 0) return;
-        if (_allow.Rules.Any(r => r.RuleId.Equals(ruleId, StringComparison.OrdinalIgnoreCase) && r.Target.Equals(target, StringComparison.OrdinalIgnoreCase))) return;
-        var what = target.Length == 0 ? $"{ruleId} kuralının TÜM bulguları" : $"{ruleId} — {target}";
-        if (!Dialogs.Confirm("İzin listesine ekle", what + " listede gizlenecek (kabul edilmiş risk). Devam edilsin mi?", "Ekle")) return;
-        _allow.Rules.Add(new AllowRule { RuleId = ruleId, Target = target, Note = $"{DateTime.Now:yyyy-MM-dd}" });
-        Storage.SaveAllowlist(_allow);
-        Status = "İzin listesine eklendi.";
-        Rebuild();
-    }
-
-    private void EditAllowlist()
-    {
-        AllowlistEditor.Show(_allow);
-        Storage.SaveAllowlist(_allow);
-        Rebuild();
     }
 
     private void ShowWarnings()

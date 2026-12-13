@@ -23,12 +23,55 @@
         <Style x:Key="Cell" TargetType="TextBlock">
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
-        <Style x:Key="DetailLabel" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
-            <Setter Property="Margin" Value="0,10,0,2"/>
-        </Style>
         <Style x:Key="DetailValue" TargetType="TextBox" BasedOn="{StaticResource ValueText}">
-            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="Section" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,12,0,0"/>
+        </Style>
+        <Style x:Key="SectionIcon" TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{StaticResource TextDim}"/>
+            <Setter Property="Margin" Value="0,0,7,6"/>
+        </Style>
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource TextDim}"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="Callout" TargetType="Border">
+            <Setter Property="BorderThickness" Value="3,0,0,0"/>
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="Margin" Value="0,14,0,0"/>
+        </Style>
+        <Style x:Key="TagChip" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Bg2}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderStrong}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="9,2"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+        </Style>
+        <Style x:Key="SevBadge" TargetType="Border" BasedOn="{StaticResource TagChip}">
+            <Setter Property="BorderBrush" Value="{StaticResource TextDim}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Severity}" Value="High">
+                    <Setter Property="BorderBrush" Value="{StaticResource Danger}"/>
+                    <Setter Property="Background" Value="{StaticResource DangerSoft}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Severity}" Value="Medium">
+                    <Setter Property="BorderBrush" Value="{StaticResource Warning}"/>
+                    <Setter Property="Background" Value="#22FFC04D"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Severity}" Value="Low">
+                    <Setter Property="BorderBrush" Value="#8FD1AA"/>
+                    <Setter Property="Background" Value="#1A7FBF9A"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
     </Window.Resources>
 
@@ -67,10 +110,6 @@
         <WrapPanel Grid.Row="1" Margin="0,0,0,10">
             <Button Content="Tara" Command="{Binding ScanCommand}" Style="{StaticResource AccentButton}" MinWidth="90"/>
             <Button Content="Rapor dışa aktar" Command="{Binding ExportReportCommand}" ToolTip="Görünen bulguları HTML, Markdown, CSV veya JSON olarak kaydet"/>
-            <Button Content="İzin listesi" Command="{Binding EditAllowlistCommand}"/>
-            <Border Width="1" Background="{StaticResource BorderBrush}" Margin="4,4,12,4"/>
-            <Button Content="Referans al" Command="{Binding TakeBaselineCommand}" ToolTip="Güncel bulguları referans olarak kaydet; sonraki taramalarda yalnızca yeni bulgular gösterilebilir"/>
-            <Button Content="Referansı kaldır" Command="{Binding ClearBaselineCommand}" Style="{StaticResource GhostButton}"/>
         </WrapPanel>
 
         <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="12,8" Margin="0,0,0,10">
@@ -78,8 +117,7 @@
                 <TextBlock Text="Ara" VerticalAlignment="Center" Foreground="{StaticResource TextDim}" Margin="0,0,6,0"/>
                 <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Width="240" Margin="0,0,12,0" AutomationProperties.Name="Ara"/>
                 <ComboBox ItemsSource="{Binding CategoryOptions}" SelectedItem="{Binding SelectedCategory}" Width="200" Margin="0,0,8,0"/>
-                <ComboBox ItemsSource="{Binding SeverityOptions}" SelectedItem="{Binding MinSeverity}" Width="150" Margin="0,0,16,0"/>
-                <CheckBox Content="Yalnızca referansta olmayan (yeni) bulgular" IsChecked="{Binding OnlyNew}" IsEnabled="{Binding HasBaseline}" VerticalAlignment="Center"/>
+                <ComboBox ItemsSource="{Binding SeverityOptions}" SelectedItem="{Binding MinSeverity}" Width="150" Margin="0"/>
             </StackPanel>
         </Border>
 
@@ -90,8 +128,6 @@
                 <ColumnDefinition Width="420" MinWidth="280"/>
             </Grid.ColumnDefinitions>
             <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="{Binding BaselineText}" Style="{StaticResource Hint}" Margin="2,0,0,6"
-                           Visibility="{Binding HasBaseline, Converter={StaticResource BoolToVis}}"/>
                 <DataGrid ItemsSource="{Binding View}" SelectedItem="{Binding Selected}" AutomationProperties.Name="Bulgular">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Seviye" Binding="{Binding SeverityText}" Width="70" ElementStyle="{StaticResource SevText}" SortMemberPath="Severity"/>
@@ -106,9 +142,6 @@
                             <MenuItem Header="Konumu aç" Command="{Binding OpenLocationCommand}"/>
                             <MenuItem Header="Hedefi kopyala" Command="{Binding CopyTargetCommand}"/>
                             <MenuItem Header="Bulguyu kopyala" Command="{Binding CopyEvidenceCommand}"/>
-                            <Separator/>
-                            <MenuItem Header="İzin listesine ekle: bu kural + hedef" Command="{Binding AllowExactCommand}"/>
-                            <MenuItem Header="İzin listesine ekle: bu kuralın tümü" Command="{Binding AllowRuleCommand}"/>
                         </ContextMenu>
                     </DataGrid.ContextMenu>
                 </DataGrid>
@@ -118,44 +151,111 @@
                 <Grid>
                     <TextBlock Text="Ayrıntılar için bir bulgu seçin." Style="{StaticResource Hint}"
                                Visibility="{Binding HasSelection, Converter={StaticResource InverseBoolToVis}}"/>
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
-                        <StackPanel DataContext="{Binding Selected}">
-                            <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                            <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
-                                <Run Text="{Binding SeverityText, Mode=OneWay}" Foreground="{StaticResource Accent}"/>
-                                <Run Text="·" Foreground="{StaticResource TextFaint}"/>
-                                <Run Text="{Binding Category, Mode=OneWay}" Foreground="{StaticResource TextDim}"/>
-                                <Run Text="·" Foreground="{StaticResource TextFaint}"/>
-                                <Run Text="{Binding RuleId, Mode=OneWay}" Foreground="{StaticResource TextDim}"/>
-                            </TextBlock>
-                            <TextBlock Text="Hedef" Style="{StaticResource DetailLabel}"/>
-                            <TextBox Text="{Binding Target, Mode=OneWay}" Style="{StaticResource DetailValue}" FontFamily="{StaticResource Mono}"/>
-                            <TextBlock Text="Kanıt" Style="{StaticResource DetailLabel}"/>
-                            <TextBox Text="{Binding Evidence, Mode=OneWay}" Style="{StaticResource DetailValue}"/>
-                            <TextBlock Text="Hesap" Style="{StaticResource DetailLabel}"/>
-                            <TextBox Text="{Binding Account, Mode=OneWay, TargetNullValue=-}" Style="{StaticResource DetailValue}"/>
-                            <TextBlock Text="Neden risk?" Style="{StaticResource DetailLabel}"/>
-                            <TextBox Text="{Binding Rationale, Mode=OneWay}" Style="{StaticResource DetailValue}"/>
-                            <TextBlock Text="Düzeltme" Style="{StaticResource DetailLabel}"/>
-                            <TextBox Text="{Binding Remediation, Mode=OneWay}" Style="{StaticResource DetailValue}" Foreground="{StaticResource Accent}"/>
-                            <TextBlock Text="MITRE ATT&amp;CK" Style="{StaticResource DetailLabel}"/>
-                            <TextBox Text="{Binding Mitre, Mode=OneWay, TargetNullValue=-}" Style="{StaticResource DetailValue}"/>
-                            <TextBlock Text="İkili dosya / imza" Style="{StaticResource DetailLabel}"/>
-                            <TextBox Style="{StaticResource DetailValue}">
-                                <TextBox.Text>
-                                    <MultiBinding StringFormat="{}{0} · {1}" Mode="OneWay">
-                                        <Binding Path="BinaryPath" TargetNullValue="-"/>
-                                        <Binding Path="Signature" TargetNullValue="-"/>
-                                    </MultiBinding>
-                                </TextBox.Text>
-                            </TextBox>
-                            <WrapPanel Margin="0,14,0,0" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
-                                <Button Content="Konumu aç" Command="{Binding OpenLocationCommand}" Style="{StaticResource IconButton}" Margin="0,0,6,6"/>
-                                <Button Content="Hedefi kopyala" Command="{Binding CopyTargetCommand}" Style="{StaticResource IconButton}" Margin="0,0,6,6"/>
-                                <Button Content="Bulguyu kopyala" Command="{Binding CopyEvidenceCommand}" Style="{StaticResource IconButton}" Margin="0,0,6,6"/>
-                            </WrapPanel>
-                        </StackPanel>
-                    </ScrollViewer>
+                    <DockPanel Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+                        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,8,0,0">
+                            <UniformGrid Rows="1">
+                                <Button Content="Konumu aç" Command="{Binding OpenLocationCommand}" Margin="0,0,4,0"/>
+                                <Button Content="Hedefi kopyala" Command="{Binding CopyTargetCommand}" Margin="4,0"/>
+                                <Button Content="Bulguyu kopyala" Command="{Binding CopyEvidenceCommand}" Margin="4,0,0,0"/>
+                            </UniformGrid>
+                        </Border>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel DataContext="{Binding Selected}" Margin="0,0,4,0">
+                                <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <WrapPanel Margin="0,10,0,0">
+                                    <Border Style="{StaticResource SevBadge}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Width="7" Height="7" Fill="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=Border}}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding SeverityText}" FontWeight="SemiBold" FontSize="12"
+                                                       Foreground="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=Border}}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource TagChip}">
+                                        <TextBlock Text="{Binding Category}" FontSize="12" Foreground="{StaticResource Text}"/>
+                                    </Border>
+                                    <Border Style="{StaticResource TagChip}">
+                                        <TextBlock Text="{Binding RuleId}" FontSize="11.5" FontFamily="{StaticResource Mono}" Foreground="{StaticResource TextDim}"/>
+                                    </Border>
+                                    <Border Style="{StaticResource TagChip}" BorderBrush="#4A5A8A" Background="#1A6A8CFF" ToolTip="MITRE ATT&amp;CK tekniği"
+                                            Visibility="{Binding Mitre, Converter={StaticResource NullToVis}}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE72E;" Style="{StaticResource Icon}" FontSize="11" Foreground="#9DB4FF" Margin="0,0,5,0"/>
+                                            <TextBlock FontSize="12" Foreground="#B7C8FF"><Run Text="ATT&amp;CK "/><Run Text="{Binding Mitre, Mode=OneWay}" FontWeight="SemiBold"/></TextBlock>
+                                        </StackPanel>
+                                    </Border>
+                                </WrapPanel>
+
+                                <Border Style="{StaticResource Divider}" Margin="0,8,0,4"/>
+
+                                <StackPanel Style="{StaticResource Section}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE8B7;" Style="{StaticResource SectionIcon}"/>
+                                        <TextBlock Text="Hedef" Style="{StaticResource SectionTitle}"/>
+                                    </StackPanel>
+                                    <Border Background="{StaticResource Bg0}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusSmall}" Padding="10,7">
+                                        <TextBox Text="{Binding Target, Mode=OneWay}" Style="{StaticResource DetailValue}" FontFamily="{StaticResource Mono}" FontSize="12"/>
+                                    </Border>
+                                </StackPanel>
+
+                                <StackPanel Style="{StaticResource Section}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE9D9;" Style="{StaticResource SectionIcon}"/>
+                                        <TextBlock Text="Kanıt" Style="{StaticResource SectionTitle}"/>
+                                    </StackPanel>
+                                    <TextBox Text="{Binding Evidence, Mode=OneWay}" Style="{StaticResource DetailValue}"/>
+                                </StackPanel>
+
+                                <StackPanel>
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel" BasedOn="{StaticResource Section}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Account}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Account}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE77B;" Style="{StaticResource SectionIcon}"/>
+                                        <TextBlock Text="Hesap" Style="{StaticResource SectionTitle}"/>
+                                    </StackPanel>
+                                    <TextBox Text="{Binding Account, Mode=OneWay}" Style="{StaticResource DetailValue}" FontFamily="{StaticResource Mono}" FontSize="12"/>
+                                </StackPanel>
+
+                                <Border Style="{StaticResource Callout}" BorderBrush="{StaticResource Warning}" Background="#14FFC04D">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                                            <TextBlock Text="&#xE7BA;" Style="{StaticResource SectionIcon}" Foreground="{StaticResource Warning}"/>
+                                            <TextBlock Text="Neden risk?" Style="{StaticResource SectionTitle}" Foreground="{StaticResource Warning}"/>
+                                        </StackPanel>
+                                        <TextBox Text="{Binding Rationale, Mode=OneWay}" Style="{StaticResource DetailValue}"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource Callout}" BorderBrush="{StaticResource Accent}" Background="{StaticResource AccentSoft}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                                            <TextBlock Text="&#xE90F;" Style="{StaticResource SectionIcon}" Foreground="{StaticResource Accent}"/>
+                                            <TextBlock Text="Düzeltme" Style="{StaticResource SectionTitle}" Foreground="{StaticResource Accent}"/>
+                                        </StackPanel>
+                                        <TextBox Text="{Binding Remediation, Mode=OneWay}" Style="{StaticResource DetailValue}"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <StackPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            Visibility="{Binding BinaryInfo, Converter={StaticResource NullToVis}}" Style="{StaticResource Section}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE8A5;" Style="{StaticResource SectionIcon}"/>
+                                        <TextBlock Text="İkili dosya / imza" Style="{StaticResource SectionTitle}"/>
+                                    </StackPanel>
+                                    <TextBox Text="{Binding BinaryInfo, Mode=OneWay}" Style="{StaticResource DetailValue}" FontFamily="{StaticResource Mono}" FontSize="12"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
                 </Grid>
             </Border>
         </Grid>
