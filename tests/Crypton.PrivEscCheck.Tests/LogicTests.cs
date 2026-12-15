@@ -115,6 +115,35 @@ public class RegistryLogicTests
     }
 }
 
+public class RegistryPathsTests
+{
+    [Fact]
+    public void TryBuildRegeditLastKey_ValuePath_UsesParentKey()
+    {
+        Assert.True(RegistryPaths.TryBuildRegeditLastKey(
+            @"HKLM\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters\RequireSecuritySignature",
+            out var key));
+        Assert.Equal(@"Computer\HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters", key);
+    }
+
+    [Fact]
+    public void TryBuildRegeditLastKey_CombinedHive_UsesFirst()
+    {
+        Assert.True(RegistryPaths.TryBuildRegeditLastKey(
+            @"HKLM+HKCU\Software\Policies\Microsoft\Windows\Installer",
+            out var key));
+        Assert.StartsWith(@"Computer\HKEY_LOCAL_MACHINE\", key);
+        Assert.Contains(@"Software\Policies\Microsoft\Windows", key);
+    }
+
+    [Fact]
+    public void LooksLikeRegistryTarget_DetectsPrefixes()
+    {
+        Assert.True(RegistryPaths.LooksLikeRegistryTarget(@"HKLM\SOFTWARE\x"));
+        Assert.False(RegistryPaths.LooksLikeRegistryTarget(@"C:\Windows\System32"));
+    }
+}
+
 public class SavedCredentialsTests
 {
     [Fact]

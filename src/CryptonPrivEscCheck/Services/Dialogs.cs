@@ -87,8 +87,9 @@ public static class Dialogs
         return w.ShowDialog() == true ? result : null;
     }
 
-    /// <summary>Onay. <paramref name="requireCheck"/> verilirse onay kutusu işaretlenmeden düğme etkinleşmez.</summary>
-    public static bool Confirm(string title, string message, string confirmText = "Evet", bool danger = false, string? requireCheck = null)
+    /// <summary>Onay. <paramref name="requireCheck"/> verilirse onay kutusu işaretlenmeden düğme etkinleşmez.
+    /// <paramref name="highlight"/> verilirse hedef kartı + isteğe bağlı not ile daha bütünlüklü düzen kullanılır.</summary>
+    public static bool Confirm(string title, string message, string confirmText = "Evet", bool danger = false, string? requireCheck = null, string? highlight = null, string? highlightCaption = null, string? note = null)
     {
         var w = NewWindow(title);
         var ok = Btn(confirmText, accent: !danger, danger: danger);
@@ -97,10 +98,75 @@ public static class Dialogs
         cancel.IsDefault = true;
         ok.Click += (_, _) => w.DialogResult = true;
         var root = new StackPanel { Margin = new Thickness(20) };
-        root.Children.Add(Text(message));
+
+        if (!string.IsNullOrWhiteSpace(highlight))
+        {
+            root.Children.Add(new TextBlock
+            {
+                Text = message,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 12),
+                Foreground = (Brush)Application.Current.FindResource("Text"),
+            });
+
+            var card = new Border
+            {
+                Background = (Brush)Application.Current.FindResource("Bg0"),
+                BorderBrush = danger
+                    ? (Brush)Application.Current.FindResource("Danger")
+                    : (Brush)Application.Current.FindResource("BorderBrush"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = (CornerRadius)Application.Current.FindResource("RadiusSmall"),
+                Padding = new Thickness(12, 10, 12, 10),
+                Margin = new Thickness(0, 0, 0, 10),
+            };
+            var cardStack = new StackPanel();
+            if (!string.IsNullOrWhiteSpace(highlightCaption))
+            {
+                cardStack.Children.Add(new TextBlock
+                {
+                    Text = highlightCaption,
+                    FontSize = 11.5,
+                    Margin = new Thickness(0, 0, 0, 4),
+                    Foreground = (Brush)Application.Current.FindResource("TextFaint"),
+                });
+            }
+            cardStack.Children.Add(new TextBlock
+            {
+                Text = highlight,
+                FontFamily = (FontFamily)Application.Current.FindResource("Mono"),
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = (Brush)Application.Current.FindResource("Text"),
+            });
+            card.Child = cardStack;
+            root.Children.Add(card);
+
+            if (!string.IsNullOrWhiteSpace(note))
+            {
+                root.Children.Add(new TextBlock
+                {
+                    Text = note,
+                    TextWrapping = TextWrapping.Wrap,
+                    FontSize = 12,
+                    Margin = new Thickness(0, 0, 0, 4),
+                    Foreground = (Brush)Application.Current.FindResource("TextDim"),
+                });
+            }
+        }
+        else
+        {
+            root.Children.Add(Text(message));
+        }
+
         if (requireCheck != null)
         {
-            var cb = new CheckBox { Content = new TextBlock { Text = requireCheck, TextWrapping = TextWrapping.Wrap } };
+            var cb = new CheckBox
+            {
+                Content = new TextBlock { Text = requireCheck, TextWrapping = TextWrapping.Wrap },
+                Margin = new Thickness(0, 4, 0, 0),
+            };
             ok.IsEnabled = false;
             cb.Checked += (_, _) => ok.IsEnabled = true;
             cb.Unchecked += (_, _) => ok.IsEnabled = false;

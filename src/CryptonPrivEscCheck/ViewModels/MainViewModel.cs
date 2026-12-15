@@ -33,7 +33,7 @@ public sealed class MainViewModel : ObservableObject
         ExportReportCommand = new RelayCommand(ExportReport, () => _scan != null);
         RestartAdminCommand = new RelayCommand(RestartAsAdmin);
         ShowWarningsCommand = new RelayCommand(ShowWarnings, () => _scan?.Warnings.Count > 0);
-        OpenLocationCommand = new RelayCommand(OpenLocation, () => LocationPath != null);
+        OpenLocationCommand = new RelayCommand(OpenLocation, () => LocationPath != null || RegistryKeyPath != null);
         CopyTargetCommand = new RelayCommand(() => Copy(Selected?.Target), () => Selected != null);
         CopyEvidenceCommand = new RelayCommand(() => Copy(Selected == null ? null : $"{Selected.Title}\n{Selected.Target}\n{Selected.Evidence}\nDüzeltme: {Selected.Remediation}"), () => Selected != null);
         DeleteSavedCredentialCommand = new RelayCommand(DeleteSavedCredential, o => !IsBusy && o is SavedCredentialEntry);
@@ -98,7 +98,11 @@ public sealed class MainViewModel : ObservableObject
                 Raise(nameof(HasSelection));
                 Raise(nameof(BinaryInfo));
                 Raise(nameof(ShowSavedCredentials));
+                Raise(nameof(ShowRegistryAction));
+                Raise(nameof(OpenLocationLabel));
+                Raise(nameof(OpenLocationToolTip));
                 RefreshSavedCredentialsList();
+                CommandManager.InvalidateRequerySuggested();
             }
         }
     }
@@ -106,6 +110,14 @@ public sealed class MainViewModel : ObservableObject
     public bool HasSelection => _selected != null;
 
     public bool ShowSavedCredentials => _selected?.RuleId == "CRED-SAVED";
+
+    public bool ShowRegistryAction => RegistryKeyPath != null;
+
+    public string OpenLocationLabel => ShowRegistryAction ? "Kayıt defterini aç" : "Konumu aç";
+
+    public string OpenLocationToolTip => ShowRegistryAction
+        ? "Hedef anahtarı seçili olarak regedit'i yönetici olarak aç"
+        : "Dosya veya klasör konumunu Explorer'da aç";
 
     public string? BinaryInfo
     {
@@ -206,17 +218,58 @@ public sealed class MainViewModel : ObservableObject
         get
         {
             var t = Selected?.BinaryPath ?? Selected?.Target;
-            if (t == null) return null;
+            if (t == null || RegistryPaths.LooksLikeRegistryTarget(t)) return null;
             try { return File.Exists(t) || Directory.Exists(t) ? t : null; } catch { return null; }
         }
     }
 
+    /// <summary>regedit LastKey için Computer\HKEY_... yolu; değer adı varsa üst anahtar.</summary>
+    private string? RegistryKeyPath => RegistryPaths.TryBuildRegeditLastKey(Selected?.Target, out var key) ? key : null;
+
     private void OpenLocation()
     {
+        if (RegistryKeyPath is { } regKey)
+        {
+            OpenRegistryEditor(regKey);
+            return;
+        }
+
         var p = LocationPath;
         if (p == null) return;
         if (File.Exists(p)) Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{p}\"") { UseShellExecute = true });
         else Process.Start(new ProcessStartInfo("explorer.exe", $"\"{p}\"") { UseShellExecute = true });
+    }
+
+    private void OpenRegistryEditor(string lastKey)
+    {
+        try
+        {
+            using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Applets\Regedit"))
+                k?.SetValue("LastKey", lastKey);
+        }
+        catch
+        {
+            Status = "LastKey yazılamadı; regedit yine de açılacak.";
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo("regedit.exe")
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+            });
+            Status = "Kayıt defteri yönetici olarak açılıyor…";
+        }
+        catch (Win32Exception)
+        {
+            Status = "Kayıt defteri yükseltmesi iptal edildi.";
+        }
+        catch (Exception ex)
+        {
+            Dialogs.Info("Açılamadı", "regedit başlatılamadı: " + ex.Message, error: true);
+            Status = "regedit açılamadı.";
+        }
     }
 
     private void Copy(string? s)
@@ -256,9 +309,12 @@ public sealed class MainViewModel : ObservableObject
         if (parameter is not SavedCredentialEntry entry) return;
         if (!Dialogs.Confirm(
                 "Kimlik bilgisini sil",
-                $"Bu kayıtlı kimlik bilgisi silinecek:\n\n{entry.Target}\n({entry.TypeLabel})\n\nYalnızca geçerli kullanıcının Credential Manager kaydı kaldırılır; parola içeriği okunmaz.",
+                "Bu kayıtlı kimlik bilgisi silinecek:",
                 confirmText: "Sil",
-                danger: true))
+                danger: true,
+                highlight: entry.Target,
+                highlightCaption: entry.TypeLabel,
+                note: "Yalnızca geçerli kullanıcının Credential Manager kaydı kaldırılır; parola içeriği okunmaz."))
             return;
 
         if (!SavedCredentials.TryDelete(entry.Target, entry.Type, out var error))
@@ -279,10 +335,13 @@ public sealed class MainViewModel : ObservableObject
         if (count == 0) return;
         if (!Dialogs.Confirm(
                 "Tümünü sil",
-                $"Credential Manager'daki {count} kayıtlı kimlik bilgisi silinecek. Bu işlem geri alınamaz.",
+                "Credential Manager'daki kayıtlı kimlik bilgileri silinecek:",
                 confirmText: "Tümünü sil",
                 danger: true,
-                requireCheck: "Gereksiz kayıtları silmek istediğimi onaylıyorum"))
+                requireCheck: "Gereksiz kayıtları silmek istediğimi onaylıyorum",
+                highlight: $"{count} kayıt",
+                highlightCaption: "Toplam",
+                note: "Bu işlem geri alınamaz. Parola içeriği okunmaz."))
             return;
 
         var ok = 0;

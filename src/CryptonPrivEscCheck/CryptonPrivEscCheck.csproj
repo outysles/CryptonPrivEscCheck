@@ -16,7 +16,7 @@
     <StartupObject>Crypton.PrivEscCheck.App.Program</StartupObject>
     <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
     <Product>Crypton PrivEsc Check</Product>
     <NeutralLanguage>tr-TR</NeutralLanguage>
     <SatelliteResourceLanguages>tr;en</SatelliteResourceLanguages>

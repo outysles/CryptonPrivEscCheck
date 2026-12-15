@@ -139,7 +139,7 @@
                     </DataGrid.Columns>
                     <DataGrid.ContextMenu>
                         <ContextMenu>
-                            <MenuItem Header="Konumu aç" Command="{Binding OpenLocationCommand}"/>
+                            <MenuItem Header="{Binding OpenLocationLabel}" Command="{Binding OpenLocationCommand}"/>
                             <MenuItem Header="Hedefi kopyala" Command="{Binding CopyTargetCommand}"/>
                             <MenuItem Header="Bulguyu kopyala" Command="{Binding CopyEvidenceCommand}"/>
                         </ContextMenu>
@@ -154,7 +154,8 @@
                     <DockPanel Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
                         <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,8,0,0">
                             <UniformGrid Rows="1">
-                                <Button Content="Konumu aç" Command="{Binding OpenLocationCommand}" Margin="0,0,4,0"/>
+                                <Button Content="{Binding OpenLocationLabel}" Command="{Binding OpenLocationCommand}" Margin="0,0,4,0"
+                                        ToolTip="{Binding OpenLocationToolTip}"/>
                                 <Button Content="Hedefi kopyala" Command="{Binding CopyTargetCommand}" Margin="4,0"/>
                                 <Button Content="Bulguyu kopyala" Command="{Binding CopyEvidenceCommand}" Margin="4,0,0,0"/>
                             </UniformGrid>
@@ -242,6 +243,15 @@
                                             <TextBlock Text="Düzeltme" Style="{StaticResource SectionTitle}" Foreground="{StaticResource Accent}"/>
                                         </StackPanel>
                                         <TextBox Text="{Binding Remediation, Mode=OneWay}" Style="{StaticResource DetailValue}"/>
+                                        <Button DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                Content="Kayıt defterini aç (yönetici)"
+                                                Command="{Binding OpenLocationCommand}"
+                                                Style="{StaticResource AccentButton}"
+                                                HorizontalAlignment="Left"
+                                                Margin="0,10,0,0"
+                                                Padding="12,6"
+                                                Visibility="{Binding ShowRegistryAction, Converter={StaticResource BoolToVis}}"
+                                                ToolTip="Hedef anahtarı LastKey olarak ayarlayıp regedit'i yönetici olarak açar"/>
                                     </StackPanel>
                                 </Border>
 
@@ -257,13 +267,9 @@
                                                     Style="{StaticResource DangerButton}" Padding="10,4"
                                                     ToolTip="Listedeki tüm kayıtlı kimlik bilgilerini sil"/>
                                         </StackPanel>
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="&#xE74D;" Style="{StaticResource SectionIcon}"/>
-                                            <TextBlock Text="Kayıtlı hedefleri kaldır" Style="{StaticResource SectionTitle}"/>
-                                        </StackPanel>
+                                        <TextBlock Text="Silmeden önce onay istenir. Parola içeriği okunmaz."
+                                                   Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                     </DockPanel>
-                                    <TextBlock Text="Yalnızca bu oturumun Credential Manager kayıtları. Silmeden önce onay istenir; parola içeriği okunmaz."
-                                               Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                                     <Border Background="{StaticResource Bg0}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
                                             CornerRadius="{StaticResource RadiusSmall}" MaxHeight="280">
                                         <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="6">
