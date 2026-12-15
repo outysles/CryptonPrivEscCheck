@@ -115,6 +115,44 @@ public class RegistryLogicTests
     }
 }
 
+public class SavedCredentialsTests
+{
+    [Fact]
+    public void Remediation_ExplainsWhereAndCmdkey()
+    {
+        var text = SavedCredentials.BuildRemediation(new[] { new SavedCredentialEntry("TERMSRV/demo", 2) });
+        Assert.Contains("Win+R", text);
+        Assert.Contains("cmd", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("PowerShell", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("cmdkey /list", text);
+        Assert.Contains("cmdkey /delete:TERMSRV/demo", text);
+    }
+
+    [Fact]
+    public void Evidence_SummarizesTargets_WithoutSecrets()
+    {
+        var creds = new[]
+        {
+            new SavedCredentialEntry("TERMSRV/a", 2),
+            new SavedCredentialEntry("gh:github.com", 1),
+        };
+        var e = SavedCredentials.BuildEvidence(creds);
+        Assert.Contains("2 kayıtlı", e);
+        Assert.Contains("1 etki alanı", e);
+        Assert.Contains("TERMSRV/a", e);
+        Assert.Contains("İçerik okunmadı", e);
+        Assert.DoesNotContain("password", e, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void CredSaved_Rule_Remediation_HasGuidance()
+    {
+        var r = Rules.All["CRED-SAVED"];
+        Assert.Contains("Win+R", r.Remediation);
+        Assert.Contains("cmdkey /delete:", r.Remediation);
+    }
+}
+
 public class CredentialDetectorTests
 {
     private const string Groups = """

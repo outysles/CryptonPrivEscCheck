@@ -3,7 +3,7 @@ using System.Security.AccessControl;
 
 namespace Crypton.PrivEscCheck.Core;
 
-/// <summary>Salt okunur Win32 sorguları: hizmet DACL'i, belirteç ayrıcalıkları, Credential Manager hedefleri, etki alanı üyeliği.</summary>
+/// <summary>Win32 sorguları: hizmet DACL'i, belirteç ayrıcalıkları, Credential Manager hedefleri/silme, etki alanı üyeliği.</summary>
 internal static class Native
 {
     private const uint SC_MANAGER_CONNECT = 0x1, READ_CONTROL = 0x20000, DACL_SECURITY_INFORMATION = 0x4, TOKEN_QUERY = 0x8;
@@ -37,6 +37,9 @@ internal static class Native
 
     [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     private static extern bool CredEnumerate(string? filter, int flags, out int count, out IntPtr creds);
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool CredDelete(string targetName, int type, int flags);
 
     [DllImport("advapi32.dll")]
     private static extern void CredFree(IntPtr p);
@@ -132,6 +135,16 @@ internal static class Native
         }
         finally { CredFree(arr); }
         return result;
+    }
+
+    /// <summary>Geçerli kullanıcının Credential Manager kaydını siler (CredDelete). İçerik okunmaz.</summary>
+    public static bool TryDeleteCredential(string target, int type, out int win32Error)
+    {
+        win32Error = 0;
+        if (string.IsNullOrWhiteSpace(target)) { win32Error = 87; return false; }
+        if (CredDelete(target.Trim(), type, 0)) return true;
+        win32Error = Marshal.GetLastWin32Error();
+        return false;
     }
 
     /// <summary>Makine bir Active Directory etki alanına üye mi?</summary>

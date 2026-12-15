@@ -246,6 +246,53 @@
                                 </Border>
 
                                 <StackPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            Visibility="{Binding ShowSavedCredentials, Converter={StaticResource BoolToVis}}"
+                                            Style="{StaticResource Section}">
+                                    <DockPanel Margin="0,0,0,8">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <Button Content="Yenile" Command="{Binding RefreshSavedCredentialsCommand}"
+                                                    Style="{StaticResource GhostButton}" Padding="10,4" Margin="0,0,6,0"
+                                                    ToolTip="Credential Manager listesini yeniden oku"/>
+                                            <Button Content="Tümünü sil" Command="{Binding DeleteAllSavedCredentialsCommand}"
+                                                    Style="{StaticResource DangerButton}" Padding="10,4"
+                                                    ToolTip="Listedeki tüm kayıtlı kimlik bilgilerini sil"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE74D;" Style="{StaticResource SectionIcon}"/>
+                                            <TextBlock Text="Kayıtlı hedefleri kaldır" Style="{StaticResource SectionTitle}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <TextBlock Text="Yalnızca bu oturumun Credential Manager kayıtları. Silmeden önce onay istenir; parola içeriği okunmaz."
+                                               Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                    <Border Background="{StaticResource Bg0}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                            CornerRadius="{StaticResource RadiusSmall}" MaxHeight="280">
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="6">
+                                            <ItemsControl ItemsSource="{Binding SavedCredentialsList}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="6,5" Margin="0,0,0,2">
+                                                            <DockPanel>
+                                                                <Button DockPanel.Dock="Right" Content="Sil"
+                                                                        Command="{Binding DataContext.DeleteSavedCredentialCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                        CommandParameter="{Binding}"
+                                                                        Style="{StaticResource DangerButton}" Padding="10,3" Margin="8,0,0,0"
+                                                                        VerticalAlignment="Center"
+                                                                        ToolTip="Bu hedefi Credential Manager'dan sil"/>
+                                                                <StackPanel>
+                                                                    <TextBlock Text="{Binding Target}" FontFamily="{StaticResource Mono}" FontSize="12"
+                                                                               TextWrapping="Wrap" Foreground="{StaticResource Text}"/>
+                                                                    <TextBlock Text="{Binding TypeLabel}" FontSize="11" Foreground="{StaticResource TextFaint}" Margin="0,2,0,0"/>
+                                                                </StackPanel>
+                                                            </DockPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </Border>
+                                </StackPanel>
+
+                                <StackPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                                             Visibility="{Binding BinaryInfo, Converter={StaticResource NullToVis}}" Style="{StaticResource Section}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE8A5;" Style="{StaticResource SectionIcon}"/>

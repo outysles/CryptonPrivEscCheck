@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Data;
@@ -35,6 +36,9 @@ public sealed class MainViewModel : ObservableObject
         OpenLocationCommand = new RelayCommand(OpenLocation, () => LocationPath != null);
         CopyTargetCommand = new RelayCommand(() => Copy(Selected?.Target), () => Selected != null);
         CopyEvidenceCommand = new RelayCommand(() => Copy(Selected == null ? null : $"{Selected.Title}\n{Selected.Target}\n{Selected.Evidence}\nDüzeltme: {Selected.Remediation}"), () => Selected != null);
+        DeleteSavedCredentialCommand = new RelayCommand(DeleteSavedCredential, o => !IsBusy && o is SavedCredentialEntry);
+        DeleteAllSavedCredentialsCommand = new RelayCommand(DeleteAllSavedCredentials, () => !IsBusy && SavedCredentialsList.Count > 0);
+        RefreshSavedCredentialsCommand = new RelayCommand(RefreshSavedCredentialsList, () => ShowSavedCredentials && !IsBusy);
     }
 
     public ICommand ScanCommand { get; }
@@ -44,6 +48,11 @@ public sealed class MainViewModel : ObservableObject
     public ICommand OpenLocationCommand { get; }
     public ICommand CopyTargetCommand { get; }
     public ICommand CopyEvidenceCommand { get; }
+    public ICommand DeleteSavedCredentialCommand { get; }
+    public ICommand DeleteAllSavedCredentialsCommand { get; }
+    public ICommand RefreshSavedCredentialsCommand { get; }
+
+    public ObservableCollection<SavedCredentialEntry> SavedCredentialsList { get; } = new();
 
     public ICollectionView View { get; private set; }
     public bool Elevated { get; }
@@ -82,10 +91,21 @@ public sealed class MainViewModel : ObservableObject
     public Finding? Selected
     {
         get => _selected;
-        set { if (Set(ref _selected, value)) { Raise(nameof(HasSelection)); Raise(nameof(BinaryInfo)); } }
+        set
+        {
+            if (Set(ref _selected, value))
+            {
+                Raise(nameof(HasSelection));
+                Raise(nameof(BinaryInfo));
+                Raise(nameof(ShowSavedCredentials));
+                RefreshSavedCredentialsList();
+            }
+        }
     }
 
     public bool HasSelection => _selected != null;
+
+    public bool ShowSavedCredentials => _selected?.RuleId == "CRED-SAVED";
 
     public string? BinaryInfo
     {
@@ -219,5 +239,111 @@ public sealed class MainViewModel : ObservableObject
             Application.Current.Shutdown();
         }
         catch (Win32Exception) { Status = "Yönetici yükseltmesi iptal edildi."; }
+    }
+
+    private void RefreshSavedCredentialsList()
+    {
+        SavedCredentialsList.Clear();
+        if (!ShowSavedCredentials) return;
+        foreach (var c in SavedCredentials.List())
+            SavedCredentialsList.Add(c);
+        CommandManager.InvalidateRequerySuggested();
+        Raise(nameof(ShowSavedCredentials));
+    }
+
+    private void DeleteSavedCredential(object? parameter)
+    {
+        if (parameter is not SavedCredentialEntry entry) return;
+        if (!Dialogs.Confirm(
+                "Kimlik bilgisini sil",
+                $"Bu kayıtlı kimlik bilgisi silinecek:\n\n{entry.Target}\n({entry.TypeLabel})\n\nYalnızca geçerli kullanıcının Credential Manager kaydı kaldırılır; parola içeriği okunmaz.",
+                confirmText: "Sil",
+                danger: true))
+            return;
+
+        if (!SavedCredentials.TryDelete(entry.Target, entry.Type, out var error))
+        {
+            Dialogs.Info("Silinemedi", error ?? "Bilinmeyen hata.", error: true);
+            Status = "Kimlik bilgisi silinemedi.";
+            RefreshSavedCredentialsList();
+            return;
+        }
+
+        Status = "Silindi: " + entry.Target;
+        ApplySavedCredentialsAfterChange();
+    }
+
+    private void DeleteAllSavedCredentials()
+    {
+        var count = SavedCredentialsList.Count;
+        if (count == 0) return;
+        if (!Dialogs.Confirm(
+                "Tümünü sil",
+                $"Credential Manager'daki {count} kayıtlı kimlik bilgisi silinecek. Bu işlem geri alınamaz.",
+                confirmText: "Tümünü sil",
+                danger: true,
+                requireCheck: "Gereksiz kayıtları silmek istediğimi onaylıyorum"))
+            return;
+
+        var ok = 0;
+        var fail = 0;
+        string? lastError = null;
+        foreach (var entry in SavedCredentialsList.ToList())
+        {
+            if (SavedCredentials.TryDelete(entry.Target, entry.Type, out var error)) ok++;
+            else { fail++; lastError = error; }
+        }
+
+        Status = fail == 0
+            ? $"{ok} kimlik bilgisi silindi."
+            : $"{ok} silindi, {fail} başarısız" + (lastError != null ? $": {lastError}" : ".");
+        if (fail > 0)
+            Dialogs.Info("Kısmi sonuç", Status, error: true);
+        ApplySavedCredentialsAfterChange();
+    }
+
+    private void ApplySavedCredentialsAfterChange()
+    {
+        var live = SavedCredentials.List();
+        var finding = _selected?.RuleId == "CRED-SAVED" ? _selected : _rows.FirstOrDefault(f => f.RuleId == "CRED-SAVED");
+        if (finding == null)
+        {
+            RefreshSavedCredentialsList();
+            return;
+        }
+
+        if (live.Count == 0)
+        {
+            _rows.Remove(finding);
+            _scan?.Findings.RemoveAll(f => f.RuleId == "CRED-SAVED" && f.Target == finding.Target);
+            if (ReferenceEquals(_selected, finding)) Selected = null;
+            else RefreshSavedCredentialsList();
+            View.Refresh();
+            RaiseSummary();
+            Status = "Kayıtlı kimlik bilgisi kalmadı; bulgu kaldırıldı.";
+            return;
+        }
+
+        finding.Evidence = SavedCredentials.BuildEvidence(live);
+        finding.Remediation = SavedCredentials.BuildRemediation(live);
+        finding.Severity = live.Any(c => c.IsDomainPassword) ? Severity.Medium : Severity.Low;
+
+        // Finding INotifyPropertyChanged uygulamıyor; ayrıntı paneli için yeniden bağla.
+        if (ReferenceEquals(_selected, finding))
+        {
+            _selected = null;
+            Raise(nameof(Selected));
+            _selected = finding;
+            Raise(nameof(Selected));
+            Raise(nameof(HasSelection));
+            Raise(nameof(BinaryInfo));
+            Raise(nameof(ShowSavedCredentials));
+        }
+
+        SavedCredentialsList.Clear();
+        foreach (var c in live) SavedCredentialsList.Add(c);
+        CommandManager.InvalidateRequerySuggested();
+        View.Refresh();
+        RaiseSummary();
     }
 }

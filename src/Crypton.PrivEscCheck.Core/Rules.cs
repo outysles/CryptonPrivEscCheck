@@ -83,7 +83,7 @@ public static class Rules
             "DefaultPassword değerini silin; otomatik oturum açma gerekiyorsa Sysinternals Autologon (LSA secret) kullanın.", "T1552.002"),
         new Rule("CRED-SAVED", Categories.Credential, "Kayıtlı kimlik bilgileri",
             "Credential Manager'daki kayıtlı kimlik bilgileri 'runas /savecred' gibi yöntemlerle kötüye kullanılabilir.",
-            "Gereksiz kayıtlı kimlik bilgilerini kaldırın (cmdkey /delete).", "T1555.004"),
+            SavedCredentials.BuildRemediation(), "T1555.004"),
         new Rule("CRED-RDP", Categories.Credential, "Kayıtlı RDP bağlantı geçmişi",
             "RDP istemci geçmişi yanal hareket hedeflerini ve kullanıcı adlarını ortaya koyar.",
             "Gereksiz geçmişi temizleyin; kayıtlı RDP parolası kullanmayın.", "T1021.001"),

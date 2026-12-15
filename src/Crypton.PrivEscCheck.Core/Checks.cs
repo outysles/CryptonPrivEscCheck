@@ -383,13 +383,14 @@ public static class CredentialChecks
 
         try
         {
-            var creds = Native.CredentialTargets();
+            var creds = SavedCredentials.List();
             if (creds.Count > 0)
             {
-                var domain = creds.Count(c => c.Type == 2);
-                ctx.Add(Rules.Make("CRED-SAVED", domain > 0 ? Severity.Medium : Severity.Low, "Credential Manager",
-                    $"{creds.Count} kayıtlı kimlik bilgisi ({domain} etki alanı parolası). Hedefler: " + string.Join(", ", creds.Take(10).Select(c => c.Target)) +
-                    (creds.Count > 10 ? " …" : "") + ". İçerik okunmadı.", Environment.UserName));
+                var domain = creds.Count(c => c.IsDomainPassword);
+                var f = Rules.Make("CRED-SAVED", domain > 0 ? Severity.Medium : Severity.Low, "Credential Manager",
+                    SavedCredentials.BuildEvidence(creds), Environment.UserName);
+                f.Remediation = SavedCredentials.BuildRemediation(creds);
+                ctx.Add(f);
             }
         }
         catch { }
