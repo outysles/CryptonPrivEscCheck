@@ -2,16 +2,17 @@
 
 > Salt okunur yerel Windows yetki yükseltme yapılandırma denetimi — WinPEAS / PrivescCheck tarzı, yalnızca rapor.
 
-![Ana ekran](docs/screenshots/main.png)
+![Crypton PrivEsc Check](docs/hero.jpg)
 
-Yetkili iç değerlendirmeler için yerel yanlış yapılandırmaları (servis izinleri, AlwaysInstallElevated, Unquoted Path, zayıf ACL’ler vb.) listeler. **Hiçbir şeyi sömürmez veya değiştirmez**; telemetri yoktur.
+**Crypton PrivEsc Check**, yetkili iç değerlendirmeler için yerel yanlış yapılandırmaları (servis izinleri, AlwaysInstallElevated, Unquoted Path, zayıf ACL’ler, token ayrıcalıkları vb.) listeler. **Hiçbir şeyi sömürmez veya değiştirmez**; telemetri yoktur.
 
 ## Öne çıkanlar
 
-- Türkçe WPF arayüz, önem derecesi ve düzeltme önerileri
-- Yönetici / yönetici değil kapsam uyarısı
-- HTML / Markdown / CSV rapor
-- CLI ile otomasyon desteği (bkz. kullanım kılavuzu)
+- **Yalnızca rapor** — istismar yok, sistemde değişiklik yok
+- **Yerel denetim** — hizmetler, görevler, kimlik bilgisi yüzeyi, sıkılaştırma
+- **MITRE eşlemesi** — bulgular + düzeltme önerileri
+- Türkçe WPF arayüz; yönetici / yönetici değil kapsam uyarısı
+- HTML / Markdown / CSV rapor; CLI otomasyon
 
 ## Hızlı başlangıç
 
