@@ -41,8 +41,28 @@ internal static class Native
     [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     private static extern bool CredDelete(string targetName, int type, int flags);
 
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool CredRead(string targetName, int type, int flags, out IntPtr credential);
+
     [DllImport("advapi32.dll")]
     private static extern void CredFree(IntPtr p);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct CREDENTIAL
+    {
+        public int Flags;
+        public int Type;
+        public IntPtr TargetName;
+        public IntPtr Comment;
+        public long LastWritten;
+        public int CredentialBlobSize;
+        public IntPtr CredentialBlob;
+        public int Persist;
+        public int AttributeCount;
+        public IntPtr Attributes;
+        public IntPtr TargetAlias;
+        public IntPtr UserName;
+    }
 
     [DllImport("netapi32.dll", CharSet = CharSet.Unicode)]
     private static extern int NetGetJoinInformation(string? server, out IntPtr name, out int status);
@@ -118,7 +138,7 @@ internal static class Native
         return result;
     }
 
-    /// <summary>Credential Manager'daki hedef adları ve türleri. Kimlik bilgisi içeriği (blob) okunmaz.</summary>
+    /// <summary>Credential Manager'daki hedef adları ve türleri (geçerli oturum).</summary>
     public static List<(string Target, int Type)> CredentialTargets()
     {
         var result = new List<(string, int)>();
@@ -137,7 +157,43 @@ internal static class Native
         return result;
     }
 
-    /// <summary>Geçerli kullanıcının Credential Manager kaydını siler (CredDelete). İçerik okunmaz.</summary>
+    /// <summary>Geçerli kullanıcının kaydını CredRead ile okur (somut kanıt: kullanıcı adı + blob/parola).</summary>
+    public static bool TryReadCredential(string target, int type, out string? userName, out string? secret, out int win32Error)
+    {
+        userName = null;
+        secret = null;
+        win32Error = 0;
+        if (string.IsNullOrWhiteSpace(target)) { win32Error = 87; return false; }
+        if (!CredRead(target.Trim(), type, 0, out var ptr))
+        {
+            win32Error = Marshal.GetLastWin32Error();
+            return false;
+        }
+        try
+        {
+            var cred = Marshal.PtrToStructure<CREDENTIAL>(ptr);
+            userName = Marshal.PtrToStringUni(cred.UserName);
+            secret = DecodeCredentialBlob(cred.CredentialBlob, cred.CredentialBlobSize, type);
+            return true;
+        }
+        finally { CredFree(ptr); }
+    }
+
+    private static string? DecodeCredentialBlob(IntPtr blob, int size, int type)
+    {
+        if (blob == IntPtr.Zero || size <= 0) return null;
+        // Sertifika türleri: parola değil
+        if (type is 3 or 5) return $"(sertifika / ikili, {size} bayt)";
+        if (size >= 2 && (size % 2) == 0)
+        {
+            var s = Marshal.PtrToStringUni(blob, size / 2);
+            if (!string.IsNullOrEmpty(s)) return s.TrimEnd('\0');
+        }
+        var ansi = Marshal.PtrToStringAnsi(blob, size);
+        return string.IsNullOrEmpty(ansi) ? $"(ikili blob, {size} bayt)" : ansi.TrimEnd('\0');
+    }
+
+    /// <summary>Geçerli kullanıcının Credential Manager kaydını siler (CredDelete).</summary>
     public static bool TryDeleteCredential(string target, int type, out int win32Error)
     {
         win32Error = 0;

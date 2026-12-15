@@ -267,27 +267,33 @@
                                                     Style="{StaticResource DangerButton}" Padding="10,4"
                                                     ToolTip="Listedeki tüm kayıtlı kimlik bilgilerini sil"/>
                                         </StackPanel>
-                                        <TextBlock Text="Silmeden önce onay istenir. Parola içeriği okunmaz."
+                                        <TextBlock Text="Somut kanıt için parola okunur. Silmeden önce onay istenir."
                                                    Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                     </DockPanel>
                                     <Border Background="{StaticResource Bg0}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
-                                            CornerRadius="{StaticResource RadiusSmall}" MaxHeight="280">
+                                            CornerRadius="{StaticResource RadiusSmall}" MaxHeight="320">
                                         <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="6">
                                             <ItemsControl ItemsSource="{Binding SavedCredentialsList}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
-                                                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="6,5" Margin="0,0,0,2">
+                                                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="6,6" Margin="0,0,0,2">
                                                             <DockPanel>
                                                                 <Button DockPanel.Dock="Right" Content="Sil"
                                                                         Command="{Binding DataContext.DeleteSavedCredentialCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                         CommandParameter="{Binding}"
                                                                         Style="{StaticResource DangerButton}" Padding="10,3" Margin="8,0,0,0"
-                                                                        VerticalAlignment="Center"
+                                                                        VerticalAlignment="Top"
                                                                         ToolTip="Bu hedefi Credential Manager'dan sil"/>
                                                                 <StackPanel>
                                                                     <TextBlock Text="{Binding Target}" FontFamily="{StaticResource Mono}" FontSize="12"
                                                                                TextWrapping="Wrap" Foreground="{StaticResource Text}"/>
-                                                                    <TextBlock Text="{Binding TypeLabel}" FontSize="11" Foreground="{StaticResource TextFaint}" Margin="0,2,0,0"/>
+                                                                    <TextBlock FontSize="11" Foreground="{StaticResource TextFaint}" Margin="0,2,0,0">
+                                                                        <Run Text="{Binding TypeLabel, Mode=OneWay}"/><Run Text=" · kullanıcı: "/><Run Text="{Binding UserDisplay, Mode=OneWay}" FontFamily="{StaticResource Mono}"/>
+                                                                    </TextBlock>
+                                                                    <TextBlock Margin="0,3,0,0" TextWrapping="Wrap">
+                                                                        <Run Text="Parola: " Foreground="{StaticResource TextFaint}" FontSize="11"/>
+                                                                        <Run Text="{Binding SecretDisplay, Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource Warning}"/>
+                                                                    </TextBlock>
                                                                 </StackPanel>
                                                             </DockPanel>
                                                         </Border>

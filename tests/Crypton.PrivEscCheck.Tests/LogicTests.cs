@@ -158,19 +158,21 @@ public class SavedCredentialsTests
     }
 
     [Fact]
-    public void Evidence_SummarizesTargets_WithoutSecrets()
+    public void Evidence_IncludesConcreteSecrets()
     {
         var creds = new[]
         {
-            new SavedCredentialEntry("TERMSRV/a", 2),
-            new SavedCredentialEntry("gh:github.com", 1),
+            new SavedCredentialEntry("TERMSRV/a", 2, @"CORP\kullanici", "P@ssw0rd!"),
+            new SavedCredentialEntry("gh:github.com", 1, "outysles", null, "erişim reddedildi"),
         };
         var e = SavedCredentials.BuildEvidence(creds);
         Assert.Contains("2 kayıtlı", e);
         Assert.Contains("1 etki alanı", e);
+        Assert.Contains("1 parolası okundu", e);
         Assert.Contains("TERMSRV/a", e);
-        Assert.Contains("İçerik okunmadı", e);
-        Assert.DoesNotContain("password", e, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("kullanıcı: CORP\\kullanici", e);
+        Assert.Contains("parola: P@ssw0rd!", e);
+        Assert.Contains("parola okunamadı", e);
     }
 
     [Fact]

@@ -3,16 +3,16 @@ using System.Runtime.InteropServices;
 
 namespace Crypton.PrivEscCheck.Core;
 
-/// <summary>Geçerli oturumun Credential Manager hedefleri (yalnızca ad/tür; içerik okunmaz) ve güvenli silme.</summary>
+/// <summary>Geçerli oturumun Credential Manager kayıtları: listeleme, somut kanıt (CredRead) ve silme.</summary>
 public static class SavedCredentials
 {
-    public static IReadOnlyList<SavedCredentialEntry> List()
+    public static IReadOnlyList<SavedCredentialEntry> List(bool readSecrets = true)
     {
         try
         {
             return Native.CredentialTargets()
                 .Where(c => !string.IsNullOrWhiteSpace(c.Target))
-                .Select(c => new SavedCredentialEntry(c.Target, c.Type))
+                .Select(c => readSecrets ? ReadEntry(c.Target, c.Type) : new SavedCredentialEntry(c.Target, c.Type))
                 .ToList();
         }
         catch
@@ -21,14 +21,44 @@ public static class SavedCredentials
         }
     }
 
-    /// <summary>Bulgu metni ve düzeltme ipucu için özet; parola içeriği yok.</summary>
+    public static SavedCredentialEntry ReadEntry(string target, int type)
+    {
+        if (Native.TryReadCredential(target, type, out var user, out var secret, out var code))
+            return new SavedCredentialEntry(target, type, user, secret, null);
+
+        var err = code switch
+        {
+            1168 => "kayıt yok",
+            5 => "erişim reddedildi",
+            87 => "geçersiz parametre",
+            _ => $"Win32 {code}",
+        };
+        return new SavedCredentialEntry(target, type, null, null, err);
+    }
+
+    /// <summary>Bulgu kanıtı: hedefler + okunabilen kullanıcı/parola (somut kanıt).</summary>
     public static string BuildEvidence(IReadOnlyList<SavedCredentialEntry> creds)
     {
         if (creds.Count == 0) return "Kayıtlı kimlik bilgisi kalmadı.";
         var domain = creds.Count(c => c.IsDomainPassword);
-        return $"{creds.Count} kayıtlı kimlik bilgisi ({domain} etki alanı parolası). Hedefler: " +
-               string.Join(", ", creds.Take(10).Select(c => c.Target)) +
-               (creds.Count > 10 ? " …" : "") + ". İçerik okunmadı.";
+        var readable = creds.Count(c => c.HasSecret);
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"{creds.Count} kayıtlı kimlik bilgisi ({domain} etki alanı parolası, {readable} parolası okundu).");
+        foreach (var c in creds.Take(10))
+        {
+            sb.Append("\n• ").Append(c.Target);
+            sb.Append(" [").Append(c.TypeLabel).Append(']');
+            if (!string.IsNullOrWhiteSpace(c.UserName))
+                sb.Append(" | kullanıcı: ").Append(c.UserName);
+            if (c.HasSecret)
+                sb.Append(" | parola: ").Append(c.Secret);
+            else if (!string.IsNullOrWhiteSpace(c.ReadError))
+                sb.Append(" | parola okunamadı (").Append(c.ReadError).Append(')');
+            else
+                sb.Append(" | parola: (yok)");
+        }
+        if (creds.Count > 10) sb.Append("\n…");
+        return sb.ToString();
     }
 
     public static string BuildRemediation(IReadOnlyList<SavedCredentialEntry>? creds = null)
@@ -72,9 +102,15 @@ public static class SavedCredentials
     }
 }
 
-public sealed record SavedCredentialEntry(string Target, int Type)
+public sealed record SavedCredentialEntry(
+    string Target,
+    int Type,
+    string? UserName = null,
+    string? Secret = null,
+    string? ReadError = null)
 {
     public bool IsDomainPassword => Type == 2;
+    public bool HasSecret => !string.IsNullOrEmpty(Secret);
 
     public string TypeLabel => Type switch
     {
@@ -86,4 +122,10 @@ public sealed record SavedCredentialEntry(string Target, int Type)
         6 => "Etki alanı genişletilmiş",
         _ => $"Tür {Type}",
     };
+
+    public string SecretDisplay => HasSecret
+        ? Secret!
+        : !string.IsNullOrWhiteSpace(ReadError) ? $"(okunamadı: {ReadError})" : "(yok)";
+
+    public string UserDisplay => string.IsNullOrWhiteSpace(UserName) ? "—" : UserName;
 }

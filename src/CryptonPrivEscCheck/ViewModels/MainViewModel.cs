@@ -307,14 +307,17 @@ public sealed class MainViewModel : ObservableObject
     private void DeleteSavedCredential(object? parameter)
     {
         if (parameter is not SavedCredentialEntry entry) return;
+        var proof = entry.HasSecret
+            ? $"Kullanıcı: {entry.UserDisplay}\nParola: {entry.Secret}"
+            : $"Kullanıcı: {entry.UserDisplay}\nParola: {entry.SecretDisplay}";
         if (!Dialogs.Confirm(
                 "Kimlik bilgisini sil",
                 "Bu kayıtlı kimlik bilgisi silinecek:",
                 confirmText: "Sil",
                 danger: true,
-                highlight: entry.Target,
+                highlight: $"{entry.Target}\n{proof}",
                 highlightCaption: entry.TypeLabel,
-                note: "Yalnızca geçerli kullanıcının Credential Manager kaydı kaldırılır; parola içeriği okunmaz."))
+                note: "Yalnızca geçerli kullanıcının Credential Manager kaydı kaldırılır."))
             return;
 
         if (!SavedCredentials.TryDelete(entry.Target, entry.Type, out var error))
@@ -341,7 +344,7 @@ public sealed class MainViewModel : ObservableObject
                 requireCheck: "Gereksiz kayıtları silmek istediğimi onaylıyorum",
                 highlight: $"{count} kayıt",
                 highlightCaption: "Toplam",
-                note: "Bu işlem geri alınamaz. Parola içeriği okunmaz."))
+                note: "Bu işlem geri alınamaz. Listedeki kayıtlar ve okunan parolalar silinir."))
             return;
 
         var ok = 0;
